@@ -6,20 +6,21 @@
 // Bondtech INDX Nodes slim while adding only ~14 mm per MMU channel!
 //
 // Key Engineering Features:
+//   - Collinear Straight-Through Top Auto-Feed (No Disassembly Needed!):
+//     IN (rear-top, X = 220, Y = 178 mm) and OUT (front-top, X = 0, Y = 178 mm)
+//     sit dead-straight across from each other along a flat top ceiling. Push
+//     new filament into IN and it travels straight across into the wide 18 mm
+//     conical funnel of the OUT PC4-M10 coupler without ever opening the lid!
+//   - Smooth R = 68 mm Lower U-Loop Chamber (~500+ mm Capacity):
+//     When the MMU3 retracts ~450 mm backward, filament naturally buckles down
+//     into the wide-open 5.4 mm narrow U-chamber with zero kinks or tangles.
 //   - Zero-Hole Attachment: Slides straight down onto the two exterior dovetail
 //     rails on SpoolCentral-Node_v9.31.scad (or set mount_type = "standalone"
 //     for keyhole shelf/wall mounting with unmodified v9.30 Nodes).
-//   - Zero Upward Lift on Load Cell: IN coupler sits at rear-mid (Y = 120.5 mm),
-//     matching the Node's rear-mid PC4-M10 exit so the spool never feels upward
-//     pull. OUT coupler exits straight UP from the top-rear toward the MMU3.
-//   - Ultra-Low-Friction Racetrack (R >= 74 mm): Smooth oval 5.4 mm chamber
-//     holds ~520 mm of tangle-free retraction loop with a wide 60-deg conical
-//     entry funnel on the OUT coupler for 3-second straight-through loading
-//     without opening the cover!
-//   - No Loose Silica Beads: Built-in vented center island pocket holds a single
-//     standard 5 g silica packet (from any filament bag) separated from the loop.
+//   - Built-In 5 g Silica Packet Corner Pocket: Tucked cleanly into the unused
+//     bottom-left corner outside the R = 68 mm U-sweep with 1.4 mm air vents.
 //   - 1-Second Pop-Off Cover: Snap-fit side cover with 3 mm foam gasket groove
-//     for instant access if a bent filament tip ever catches.
+//     for instant access if a badly bent filament tip ever snags.
 //
 // Recommended Print Settings:
 //   - Material: PLA or PETG | 0.20 mm layers | 3 perimeters | 15-20% infill
@@ -31,14 +32,14 @@ part       = "all";      // "all" | "body" | "lid"
 mount_type = "dovetail"; // "dovetail" (slides onto Node v9.31) | "standalone" (flat back + keyholes)
 
 // Overall slim sidecar envelope (fits flat on 250 x 210 mm Prusa bed!)
-sc_l        = 220.0; // X: front-to-back along Node (maps to Node Y = 12..232 mm)
-sc_h        = 198.0; // Y: bottom-to-top (sits on desk, clears Node lid skirt at Z = 218 mm)
-sc_corner_r = 22.0;
+sc_l          = 220.0; // X: front-to-back along Node (maps to Node Y = 12..232 mm)
+sc_h          = 198.0; // Y: bottom-to-top (sits on desk, clears Node lid skirt at Z = 218 mm)
+sc_r_top      = 10.0;  // Tight top corner radius so IN & OUT ports punch cleanly through flat 8 mm walls
+sc_r_bot      = 22.0;
 
-back_t      = 3.8;   // Back plate thickness (holds 2.65 mm dovetail receiver cleanly)
-chamber_d   = 5.4;   // Internal filament channel width (tangle-free for 1.75 mm filament)
-wall_t      = 4.0;   // Perimeter wall thickness (hosts gasket groove + snap catches)
-lid_t       = 2.6;   // Snap-fit cover thickness (total depth = 11.8 mm body + 2.6 mm lid = 14.4 mm)
+back_t        = 4.8;   // Back plate thickness (holds 2.65 mm dovetail receiver + keeps 4.2 mm PTFE bore inside chamber)
+chamber_d     = 5.4;   // Internal filament channel width (tangle-free for 1.75 mm filament)
+lid_t         = 2.6;   // Snap-fit cover thickness
 
 // Dovetail receiver matching SpoolCentral-Node_v9.31.scad rails (Y = 82 & 160 mm -> local X = 70 & 148 mm)
 rail_x_positions = [70.0, 148.0];
@@ -47,23 +48,24 @@ dt_depth         = 2.65;  // 2.4 mm rail + 0.25 mm clearance
 dt_neck_w        = 6.45;  // 6.0 mm neck + 0.45 mm easy slide clearance
 dt_head_w        = 9.45;  // 9.0 mm head + 0.45 mm easy slide clearance
 
-// Pass-through PC4-M10 PTFE coupler parameters
-pc4_bore_d  = 9.4;
-in_port_y   = 120.5; // Matches SpoolCentral-Node_v9.31.scad rear-mid PTFE height!
-out_port_x  = 166.0; // Top-rear straight-up exit toward MMU3 / overhead guide
+// Collinear straight-through PC4-M10 PTFE ports at Y = 178.0 mm
+pc4_bore_d    = 9.4;
+port_y        = 178.0; // Centered 12 mm below top outer edge (100% open into straight ceiling!)
 
 // Foam gasket groove (same 3 mm foam cord as Node lid)
-gasket_w     = 2.6;
-gasket_depth = 1.4;
+gasket_w      = 2.6;
+gasket_depth  = 1.4;
 
 $fn = 48;
 eps = 0.05;
 
-module rounded_rect_2d(w, h, r) {
+// 2D rounded rectangle with independent top & bottom corner radii
+module asym_rounded_rect_2d(w, h, r_bot, r_top) {
     hull() {
-        for (x = [r, w - r])
-            for (y = [r, h - r])
-                translate([x, y]) circle(r = r);
+        translate([r_bot, r_bot])         circle(r = r_bot);
+        translate([w - r_bot, r_bot])     circle(r = r_bot);
+        translate([r_top, h - r_top])     circle(r = r_top);
+        translate([w - r_top, h - r_top]) circle(r = r_top);
     }
 }
 
@@ -90,38 +92,36 @@ module keyhole_slot(x_c, y_c) {
 // 1. SIDECAR BUFFER BODY (Prints flat on Z = 0, zero supports)
 // ============================================================================
 module sidecar_body() {
-    total_z   = back_t + chamber_d;
-    ch_inset  = 8.0;
-    ch_w      = sc_l - 2 * ch_inset; // 204 mm
-    ch_h      = sc_h - 2 * ch_inset; // 182 mm
-    ch_r      = 74.0;                // R = 74 mm minimum bend radius -> silky low friction!
-
-    // Center island holding optional 5 g silica packet (keeps retracted loop cleanly on outer track)
-    isl_w     = 84.0;
-    isl_h     = 64.0;
-    isl_r     = 26.0;
-    isl_x     = (sc_l - isl_w) / 2 - 4.0;
-    isl_y     = (sc_h - isl_h) / 2 - 6.0;
-
-    // 5 g silica packet recess inside center island (50 x 36 x 5.4 mm)
-    pkt_w     = 50.0;
-    pkt_h     = 36.0;
+    total_z  = back_t + chamber_d;
+    ch_inset = 8.0;
+    ch_w     = sc_l - 2 * ch_inset; // 204 mm (X = 8..212 mm)
+    ch_h     = sc_h - 2 * ch_inset; // 182 mm (Y = 8..190 mm)
+    ch_r_top = 4.0;                 // Sharp-enough top corners so ports at Y=178 open 100% cleanly!
+    ch_r_bot = 68.0;                // Huge smooth R = 68 mm U-sweep at bottom for low-friction loop!
 
     difference() {
         union() {
             // Solid outer body shell
             linear_extrude(height = total_z)
-                rounded_rect_2d(sc_l, sc_h, sc_corner_r);
+                asym_rounded_rect_2d(sc_l, sc_h, sc_r_bot, sc_r_top);
 
-            // Rear-mid IN PC4-M10 boss (X = sc_l, Y = 120.5 mm)
-            translate([sc_l - eps, in_port_y, back_t + chamber_d/2])
-                rotate([0, 90, 0])
-                    cylinder(d = 15.0, h = 6.0 + eps);
+            // Rear-top IN PC4-M10 boss (X = sc_l, Y = 178.0 mm, flat-bottomed on Z = 0 for zero overhang)
+            intersection() {
+                translate([sc_l - eps, port_y, back_t + chamber_d/2])
+                    rotate([0, 90, 0])
+                        cylinder(d = 15.0, h = 7.5 + eps);
+                translate([sc_l - 1.0, port_y - 10.0, 0])
+                    cube([10.0, 20.0, 16.0]);
+            }
 
-            // Top-rear OUT PC4-M10 boss (X = out_port_x, Y = sc_h, pointing straight UP)
-            translate([out_port_x, sc_h - eps, back_t + chamber_d/2])
-                rotate([-90, 0, 0])
-                    cylinder(d = 15.0, h = 6.0 + eps);
+            // Front-top OUT PC4-M10 boss (X = 0, Y = 178.0 mm — collinear with IN, flat-bottomed on Z = 0)
+            intersection() {
+                translate([-7.5, port_y, back_t + chamber_d/2])
+                    rotate([0, 90, 0])
+                        cylinder(d = 15.0, h = 7.5 + eps);
+                translate([-9.0, port_y - 10.0, 0])
+                    cube([10.0, 20.0, 16.0]);
+            }
 
             // 4 exterior snap-catch ridges for the pop-off side cover
             for (sx = [48.0, 146.0]) {
@@ -130,50 +130,72 @@ module sidecar_body() {
             }
         }
 
-        // Hollow out the smooth R = 74 mm racetrack filament chamber
+        // Hollow out the straight-top / R=68mm U-bottom filament chamber (X = 8..212, Y = 8..190)
         translate([ch_inset, ch_inset, back_t])
             linear_extrude(height = chamber_d + 1.0)
-                difference() {
-                    rounded_rect_2d(ch_w, ch_h, ch_r);
-                    // Leave smooth center island intact
-                    translate([isl_x - ch_inset, isl_y - ch_inset])
-                        rounded_rect_2d(isl_w, isl_h, isl_r);
-                }
+                asym_rounded_rect_2d(ch_w, ch_h, ch_r_bot, ch_r_top);
 
-        // Hollow out the 5 g silica-packet pocket inside the center island + air-vent slots
-        translate([isl_x + (isl_w - pkt_w)/2, isl_y + (isl_h - pkt_h)/2, back_t])
-            linear_extrude(height = chamber_d + 1.0)
-                rounded_rect_2d(pkt_w, pkt_h, 6.0);
-        // Narrow 1.4 mm air-exchange louvers (filament 1.75 mm can never enter!)
-        for (vx = [-16, -6, 4, 14]) {
-            translate([isl_x + isl_w/2 + vx, isl_y - 1.0, back_t + 0.8])
-                cube([1.4, isl_h + 2.0, chamber_d]);
+        // Vented 5 g silica packet pocket tucked into the unused bottom-left corner outside R = 68 mm sweep
+        difference() {
+            translate([10.0, 10.0, back_t])
+                linear_extrude(height = chamber_d + 1.0)
+                    asym_rounded_rect_2d(36.0, 36.0, 12.0, 4.0);
+            // Keep a smooth 2.4 mm separating baffle wall along the R = 68 mm U-curve
+            translate([ch_inset, ch_inset, back_t - 0.5])
+                linear_extrude(height = chamber_d + 2.0)
+                    offset(r = 2.4)
+                        asym_rounded_rect_2d(ch_w, ch_h, ch_r_bot, ch_r_top);
+        }
+        // 3 narrow 1.4 mm air-exchange vents through the baffle wall (1.75 mm filament can never enter)
+        for (ang = [215, 225, 235]) {
+            translate([ch_inset + ch_r_bot, ch_inset + ch_r_bot, back_t + 0.8])
+                rotate([0, 0, ang])
+                    translate([ch_r_bot - 1.5, -0.7, 0])
+                        cube([6.0, 1.4, chamber_d]);
         }
 
         // Perimeter 3 mm foam gasket groove on top rim
         translate([2.2, 2.2, total_z - gasket_depth])
             linear_extrude(height = gasket_depth + 0.5)
                 difference() {
-                    rounded_rect_2d(sc_l - 4.4, sc_h - 4.4, sc_corner_r - 2.2);
+                    asym_rounded_rect_2d(sc_l - 4.4, sc_h - 4.4, sc_r_bot - 2.2, sc_r_top - 2.2);
                     translate([gasket_w, gasket_w])
-                        rounded_rect_2d(sc_l - 4.4 - 2*gasket_w, sc_h - 4.4 - 2*gasket_w, sc_corner_r - 2.2 - gasket_w);
+                        asym_rounded_rect_2d(sc_l - 4.4 - 2*gasket_w, sc_h - 4.4 - 2*gasket_w, sc_r_bot - 2.2 - gasket_w, sc_r_top - 2.2 - gasket_w);
                 }
 
-        // Rear-mid IN PC4-M10 threaded bore + internal 60-deg flared entry funnel
-        translate([sc_l - ch_inset - 3.0, in_port_y, back_t + chamber_d/2])
+        // Rear-top IN PC4-M10 threaded bore (in exterior boss) + 4.4 mm through-bore 100% into chamber at X = 212
+        translate([sc_l - 0.5, port_y, back_t + chamber_d/2])
             rotate([0, 90, 0])
-                cylinder(d = pc4_bore_d, h = ch_inset + 10.0);
-        translate([sc_l - ch_inset - 3.0, in_port_y, back_t + chamber_d/2])
+                cylinder(d = pc4_bore_d, h = 9.0);
+        translate([sc_l - ch_inset - 2.0, port_y, back_t + chamber_d/2])
             rotate([0, 90, 0])
-                cylinder(d1 = 14.0, d2 = 4.2, h = 6.5);
+                cylinder(d = 4.4, h = ch_inset + 4.0);
+        // 2D flat-top/bottom entry flare inside chamber (stays cleanly within Z = back_t..total_z)
+        translate([0, 0, back_t])
+            linear_extrude(height = chamber_d + 1.0)
+                polygon([
+                    [sc_l - ch_inset - 0.5, port_y - 6.0],
+                    [sc_l - ch_inset - 0.5, port_y + 6.0],
+                    [sc_l - 3.0,            port_y + 2.2],
+                    [sc_l - 3.0,            port_y - 2.2]
+                ]);
 
-        // Top-rear OUT PC4-M10 threaded bore + wide 60-deg conical auto-feed funnel
-        translate([out_port_x, sc_h - ch_inset - 3.0, back_t + chamber_d/2])
-            rotate([-90, 0, 0])
-                cylinder(d = pc4_bore_d, h = ch_inset + 10.0);
-        translate([out_port_x, sc_h - ch_inset - 3.0, back_t + chamber_d/2])
-            rotate([-90, 0, 0])
-                cylinder(d1 = 15.0, d2 = 4.2, h = 7.5);
+        // Front-top OUT PC4-M10 threaded bore (in exterior boss) + 4.4 mm through-bore 100% into chamber at X = 8
+        translate([-8.5, port_y, back_t + chamber_d/2])
+            rotate([0, 90, 0])
+                cylinder(d = pc4_bore_d, h = 9.0);
+        translate([-2.0, port_y, back_t + chamber_d/2])
+            rotate([0, 90, 0])
+                cylinder(d = 4.4, h = ch_inset + 4.0);
+        // Wide 18 mm -> 4.4 mm 2D auto-feed funnel inside chamber (catches straight filament from IN, stays within Z = back_t..total_z)
+        translate([0, 0, back_t])
+            linear_extrude(height = chamber_d + 1.0)
+                polygon([
+                    [3.0,            port_y - 2.2],
+                    [3.0,            port_y + 2.2],
+                    [ch_inset + 4.0, port_y + 9.0],
+                    [ch_inset + 4.0, port_y - 9.0]
+                ]);
 
         // Mounting interface on back face (Z = 0)
         if (mount_type == "dovetail") {
@@ -196,25 +218,23 @@ module sidecar_lid() {
     tol     = 0.30;
     lw      = sc_l + 2 * (1.8 + tol);
     lh      = sc_h + 2 * (1.8 + tol);
-    lr_out  = sc_corner_r + 1.8 + tol;
-    lr_in   = sc_corner_r + tol;
 
     union() {
         difference() {
             // Outer cover shell + perimeter snap skirt
             linear_extrude(height = lid_t + skirt_h)
-                rounded_rect_2d(lw, lh, lr_out);
+                asym_rounded_rect_2d(lw, lh, sc_r_bot + 1.8 + tol, sc_r_top + 1.8 + tol);
             translate([1.8, 1.8, lid_t])
                 linear_extrude(height = skirt_h + 1.0)
-                    rounded_rect_2d(sc_l + 2*tol, sc_h + 2*tol, lr_in);
+                    asym_rounded_rect_2d(sc_l + 2*tol, sc_h + 2*tol, sc_r_bot + tol, sc_r_top + tol);
 
-            // Clearances around the two exterior PC4-M10 coupler bosses
-            translate([sc_l + 1.8 - 1.0, in_port_y + 1.8 + tol - 8.0, lid_t - 0.5])
+            // Clearances around both collinear exterior PC4-M10 coupler bosses (X = 0 and X = sc_l, Y = 178)
+            translate([sc_l + 1.8 - 1.0, port_y + 1.8 + tol - 8.0, lid_t - 0.5])
                 cube([6.0, 16.0, skirt_h + 2.0]);
-            translate([out_port_x + 1.8 + tol - 8.0, sc_h + 1.8 - 1.0, lid_t - 0.5])
-                cube([16.0, 6.0, skirt_h + 2.0]);
+            translate([-2.0, port_y + 1.8 + tol - 8.0, lid_t - 0.5])
+                cube([6.0, 16.0, skirt_h + 2.0]);
 
-            // Subtle flush-debossed "SpoolCentral BUFFER" mark on Z = 0 exterior face
+            // Subtle flush-debossed "SpoolCentral SIDECAR BUFFER" mark on Z = 0 exterior face
             translate([lw/2, lh/2 + 8.0, -0.1])
                 mirror([0, 1, 0])
                     linear_extrude(height = 0.5)
@@ -232,14 +252,6 @@ module sidecar_lid() {
             translate([sx + 1.8 + tol, lh - 1.8 - 0.95, lid_t + skirt_h - 1.6])
                 cube([18.0, 0.95 + eps, 1.1]);
         }
-
-        // Subtle inner guide ring pressing gently against the center island (prevents filament slip behind lid)
-        translate([1.8 + tol + 56.0, 1.8 + tol + 62.0, lid_t - eps])
-            linear_extrude(height = 0.9 + eps)
-                difference() {
-                    rounded_rect_2d(80.0, 60.0, 24.0);
-                    translate([2.2, 2.2]) rounded_rect_2d(75.6, 55.6, 21.8);
-                }
     }
 }
 
